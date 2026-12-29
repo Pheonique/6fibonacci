@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>วงล้อสุ่มตัวเลข 6 หลัก (Fibonacci Spinner)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Kanit & JetBrains Mono สำหรับตัวเลข -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#050810',
+                            900: '#0a101d',
+                            800: '#111a2e',
+                            700: '#1d2b4a',
+                        },
+                        gold: {
+                            400: '#f5d061',
+                            500: '#d4af37',
+                            600: '#aa820a',
+                        },
+                        neon: {
+                            cyan: '#00f0ff',
+                            green: '#00ff9d',
+                        }
+                    },
+                    boxShadow: {
+                        'gold-glow': '0 0 20px rgba(212, 175, 55, 0.4)',
+                        'cyan-glow': '0 0 15px rgba(0, 240, 255, 0.35)',
+                        'inner-reel': 'inset 0 18px 25px -8px rgba(0,0,0,0.95), inset 0 -18px 25px -8px rgba(0,0,0,0.95)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #050810;
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(0, 240, 255, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 50% 100%, rgba(212, 175, 55, 0.08) 0%, transparent 50%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* การจัดวางตัวเลขในวงล้อ */
+        .reel-window {
+            height: 100px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        @media (min-width: 640px) {
+            .reel-window {
+                height: 130px;
+            }
+        }
+
+        .reel-strip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            will-change: transform, filter;
+        }
+
+        .reel-digit {
+            height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            line-height: 1;
+            flex-shrink: 0;
+            user-select: none;
+        }
+
+        @media (min-width: 640px) {
+            .reel-digit {
+                height: 130px;
+                font-size: 4.5rem;
+            }
+        }
+
+        /* เอฟเฟกต์ Motion Blur ตอนหมุนเร็ว */
+        .spinning-blur {
+            filter: blur(2.5px);
+        }
+
+        /* เส้นกึ่งกลางเรืองแสง */
+        .payline {
+            background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.6), rgba(212, 175, 55, 0.8), rgba(0, 240, 255, 0.6), transparent);
+            height: 2px;
+        }
+
+        /* ปุ่มหมุนสไตล์เกมหรูหรา */
+        .btn-spin {
+            background: linear-gradient(135deg, #d4af37 0%, #f5d061 50%, #aa820a 100%);
+            background-size: 200% auto;
+            transition: all 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+            box-shadow: 0 6px 0 #7a5c00, 0 12px 24px rgba(0,0,0,0.5), 0 0 20px rgba(212, 175, 55, 0.3);
+        }
+
+        .btn-spin:hover:not(:disabled) {
+            background-position: right center;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #7a5c00, 0 16px 30px rgba(0,0,0,0.6), 0 0 28px rgba(245, 208, 97, 0.5);
+        }
+
+        .btn-spin:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #7a5c00, 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .btn-spin:disabled {
+            background: linear-gradient(135deg, #334155 0%, #475569 100%);
+            box-shadow: 0 4px 0 #1e293b;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* แอนิเมชันแสงวิ่งบนตัวเลขเมื่อหยุดครบ */
+        @keyframes pulseGold {
+            0%, 100% { text-shadow: 0 0 12px rgba(245, 208, 97, 0.6); }
+            50% { text-shadow: 0 0 24px rgba(0, 240, 255, 0.9), 0 0 36px rgba(245, 208, 97, 0.8); }
+        }
+
+        .winner-glow {
+            animation: pulseGold 1.2s ease-in-out 2;
+        }
+
+        /* ปรับแต่ง Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a101d;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1d2b4a;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #d4af37;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-4 sm:p-6 md:p-8">
+
+    <!-- ส่วนหัว (Header) -->
+    <header class="w-full max-w-4xl text-center mb-6 sm:mb-8">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-navy-800 border border-gold-500/40 text-gold-400 text-xs sm:text-sm font-medium mb-3 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-neon-cyan animate-pulse"></span>
+            Lagged Fibonacci Generator (LFG)
+        </div>
+        <h1 class="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-r from-gold-400 via-yellow-200 to-neon-cyan bg-clip-text text-transparent drop-shadow-sm">
+            วงล้อสุ่มตัวเลข 6 หลัก
+        </h1>
+        <p class="text-slate-400 text-sm sm:text-base mt-2">
+            ขับเคลื่อนด้วยอัลกอริทึมลำดับฟีโบนัชชี <span class="font-mono text-neon-cyan/90 text-xs sm:text-sm">X(n) = (X(n-j) + X(n-k)) mod 10</span>
+        </p>
+    </header>
+
+    <!-- ส่วนหลัก (Main Machine) -->
+    <main class="w-full max-w-4xl flex flex-col items-center gap-6 sm:gap-8 flex-1">
+        
+        <!-- ตู้สล็อต / กรอบแสดงผลวงล้อ 6 วง -->
+        <div class="w-full bg-navy-900/90 border-2 border-gold-500/60 rounded-3xl p-4 sm:p-6 md:p-8 shadow-gold-glow relative overflow-hidden">
+            <!-- แสงสะท้อนมุมกรอบ -->
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-gold-400 to-transparent opacity-70"></div>
+            <div class="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-neon-cyan to-transparent opacity-50"></div>
+
+            <!-- ป้ายชื่อรุ่นเครื่อง -->
+            <div class="flex justify-between items-center mb-4 px-1">
+                <span class="text-xs font-mono text-slate-400 tracking-widest uppercase">Model: FIB-6000</span>
+                <div class="flex items-center gap-2">
+                    <span id="statusIndicator" class="w-2.5 h-2.5 rounded-full bg-neon-green shadow-[0_0_8px_#00ff9d]"></span>
+                    <span id="statusText" class="text-xs text-neon-green font-medium">พร้อมหมุน</span>
+                </div>
+            </div>
+
+            <!-- คอนเทนเนอร์วงล้อ -->
+            <div class="relative bg-navy-950 rounded-2xl p-2 sm:p-4 border border-slate-700/80 shadow-inner">
+                <!-- เส้นเล็งกึ่งกลาง (Payline) -->
+                <div class="payline absolute left-0 right-0 top-1/2 -translate-y-1/2 z-20 pointer-events-none opacity-40"></div>
+                
+                <!-- วงล้อ 6 วง -->
+                <div id="reelsContainer" class="grid grid-cols-6 gap-1.5 sm:gap-3 relative z-10">
+                    <!-- จะถูกสร้างด้วย JavaScript -->
+                </div>
+            </div>
+
+            <!-- ปุ่มควบคุมด้านล่างตู้ -->
+            <div class="mt-6 sm:mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+                <!-- ปุ่มหมุนหลัก -->
+                <button id="spinBtn" class="btn-spin w-full sm:w-auto sm:min-w-[260px] py-3.5 sm:py-4 px-8 rounded-2xl text-navy-950 font-bold text-xl sm:text-2xl tracking-wide flex items-center justify-center gap-3 cursor-pointer">
+                    <svg id="spinIcon" class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span id="spinBtnText">หมุนวงล้อ</span>
+                </button>
+
+                <!-- ปุ่มเปิด/ปิดเสียง -->
+                <button id="soundToggleBtn" class="flex items-center justify-center gap-2 px-5 py-3.5 sm:py-4 rounded-2xl bg-navy-800 hover:bg-navy-700 border border-slate-600/80 text-slate-200 transition-colors cursor-pointer w-full sm:w-auto" title="เปิด/ปิดเสียงเอฟเฟกต์">
+                    <svg id="soundOnIcon" class="w-6 h-6 text-neon-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    </svg>
+                    <svg id="soundOffIcon" class="w-6 h-6 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                    </svg>
+                    <span id="soundText" class="text-sm sm:text-base font-medium">เสียง: เปิด</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- กล่องข้อมูลเบื้องหลังการสุ่ม (พับเปิด-ปิดได้) -->
+        <div class="w-full bg-navy-900/80 border border-slate-700/70 rounded-2xl overflow-hidden">
+            <button id="toggleMathBtn" class="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-navy-800/60 transition-colors cursor-pointer">
+                <div class="flex items-center gap-2.5">
+                    <span class="p-1.5 rounded-lg bg-neon-cyan/10 text-neon-cyan">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-semibold text-slate-200">เบื้องหลังการสุ่ม (Fibonacci State)</h2>
+                        <p class="text-xs text-slate-400">คลิกเพื่อดูค่า Seed และสูตรการคำนวณเลข 6 หลักล่าสุด</p>
+                    </div>
+                </div>
+                <svg id="chevronIcon" class="w-5 h-5 text-slate-400 transform transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+
+            <div id="mathPanel" class="px-5 pb-5 pt-1 border-t border-slate-800">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+                    <!-- ข้อมูลพารามิเตอร์ -->
+                    <div class="bg-navy-950/80 p-3.5 rounded-xl border border-slate-800">
+                        <div class="text-xs text-gold-400 font-semibold mb-2">พารามิเตอร์ Lagged Fibonacci (j=3, k=7)</div>
+                        <div class="text-xs text-slate-300 space-y-1.5 font-mono">
+                            <p>สูตร: <span class="text-neon-cyan">X(n) = (X(n-3) + X(n-7)) mod 10</span></p>
+                            <p>Seed เริ่มต้น: <span id="seedDisplay" class="text-yellow-300">-</span></p>
+                            <p>State ปัจจุบัน (7 ตัวท้าย): <span id="stateDisplay" class="text-neon-green">-</span></p>
+                        </div>
+                    </div>
+
+                    <!-- ตารางขั้นตอนการคำนวณ -->
+                    <div class="bg-navy-950/80 p-3.5 rounded-xl border border-slate-800">
+                        <div class="text-xs text-gold-400 font-semibold mb-2">ขั้นตอนการคำนวณ 6 หลักล่าสุด</div>
+                        <div id="calcStepsDisplay" class="text-xs font-mono text-slate-300 space-y-1 max-h-36 overflow-y-auto">
+                            <p class="text-slate-500 italic">กดปุ่ม "หมุนวงล้อ" เพื่อดูการคำนวณ...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ประวัติการสุ่ม (History) -->
+        <div class="w-full bg-navy-900/80 border border-slate-700/70 rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <svg class="w-5 h-5 text-gold-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <h2 class="text-sm sm:text-base font-semibold text-slate-200">ประวัติการสุ่มล่าสุด (10 ครั้ง)</h2>
+                </div>
+                <button id="clearHistoryBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 hover:text-red-400 text-slate-400 border border-slate-700 transition-colors cursor-pointer">
+                    ล้างประวัติ
+                </button>
+            </div>
+
+            <div id="historyList" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div class="col-span-full text-center py-6 text-slate-500 text-sm">
+                    ยังไม่มีประวัติการสุ่ม
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ส่วนท้าย (Footer) -->
+    <footer class="w-full max-w-4xl text-center text-xs text-slate-500 mt-8 pt-4 border-t border-slate-800/60">
+        สร้างด้วยหลักการ Lagged Fibonacci Generator (LFG) • เสียงเอฟเฟกต์สังเคราะห์จาก Web Audio API
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        /**
+         * คลาส Lagged Fibonacci Generator (LFG)
+         * สูตร: X(n) = (X(n - j) + X(n - k)) mod m
+         * ใช้ j = 3, k = 7, m = 10 เพื่อให้ได้เลขโดด 0-9 และเข้าใจง่าย
+         */
+        class FibonacciRNG {
+            constructor(j = 3, k = 7) {
+                this.j = j;
+                this.k = k;
+                this.m = 10;
+                this.state = [];
+                this.initialSeed = "";
+                this.lastSteps = [];
+                this.initialize();
+            }
+
+            initialize() {
+                // ลำดับ Fibonacci พื้นฐาน: 0, 1, 1, 2, 3, 5, 8
+                const baseFib = [1, 1, 2, 3, 5, 8, 13];
+                const now = Date.now();
+                const timeDigits = String(now).slice(-this.k).split('').map(Number);
+                
+                // ผสมลำดับ Fibonacci กับเลขท้ายของเวลาปัจจุบันเพื่อให้ Seed ไม่ซ้ำเดิมในแต่ละรอบ
+                this.state = [];
+                for (let i = 0; i < this.k; i++) {
+                    const mixed = (baseFib[i] + (timeDigits[i] || 0)) % this.m;
+                    this.state.push(mixed);
+                }
+                this.initialSeed = `[${this.state.join(', ')}]`;
+            }
+
+            // เพิ่ม Entropy เล็กน้อยจากการคลิกของผู้ใช้ (ใช้เวลาปัจจุบัน)
+            injectEntropy() {
+                const tick = Date.now() % 10;
+                const idx = (this.state.length - 1);
+                this.state[idx] = (this.state[idx] + tick) % this.m;
+            }
+
+            // สร้างเลขสุ่ม 1 หลักถัดไป
+            nextDigit(reelIndex) {
+                const n = this.state.length;
+                const valJ = this.state[n - this.j];
+                const valK = this.state[n - this.k];
+                const nextVal = (valJ + valK) % this.m;
+
+                // บันทึกขั้นตอนเพื่อแสดงผลให้ผู้ใช้ดู
+                this.lastSteps.push({
+                    reel: reelIndex + 1,
+                    valJ,
+                    valK,
+                    sum: valJ + valK,
+                    result: nextVal
+                });
+
+                this.state.push(nextVal);
+                // เก็บไว้แค่ 20 ตัวล่าสุดเพื่อประหยัดหน่วยความจำ
+                if (this.state.length > 20) {
+                    this.state.shift();
+                }
+
+                return nextVal;
+            }
+
+            // สร้างเลข 6 หลักพร้อมกัน
+            generateSixDigits() {
+                this.injectEntropy();
+                this.lastSteps = [];
+                const result = [];
+                for (let i = 0; i < 6; i++) {
+                    result.push(this.nextDigit(i));
+                }
+                return result;
+            }
+
+            getLastState(count = 7) {
+                return this.state.slice(-count);
+            }
+        }
+
+        /**
+         * ตัวจัดการเสียงเอฟเฟกต์ด้วย Web Audio API (ไม่ต้องใช้ไฟล์เสียงภายนอก)
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            }
+
+            // เสียงติ๊กเบาๆ ตอนวงล้อหมุน
+            playTick() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(200, this.ctx.currentTime + 0.03);
+
+                    gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.03);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.035);
+                } catch (e) {}
+            }
+
+            // เสียงปิ๊งเมื่อวงล้อหยุดทีละวง (ปรับความถี่สูงขึ้นเรื่อยๆ ตามลำดับวงล้อ)
+            playReelStop(reelIndex) {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    const baseFreqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00]; // C5 - A5
+                    const freq = baseFreqs[reelIndex] || 659.25;
+
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+
+                    gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.26);
+                } catch (e) {}
+            }
+
+            // เสียงคอร์ดชนะเมื่อหยุดครบทั้ง 6 วง
+            playFinishChord() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    const notes = [523.25, 659.25, 783.99, 1046.50]; // C Major
+                    notes.forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        const startTime = this.ctx.currentTime + i * 0.06;
+                        osc.frequency.setValueAtTime(freq, startTime);
+
+                        gain.gain.setValueAtTime(0.1, startTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.45);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+
+                        osc.start(startTime);
+                        osc.stop(startTime + 0.5);
+                    });
+                } catch (e) {}
+            }
+        }
+
+        // --- เริ่มต้นระบบแอปพลิเคชัน ---
+        const rng = new FibonacciRNG(3, 7);
+        const sound = new SoundEngine();
+
+        const NUM_REELS = 6;
+        const LOOPS = 4; // จำนวนรอบที่วงล้อจะหมุนก่อนหยุด
+        const reelsContainer = document.getElementById('reelsContainer');
+        const spinBtn = document.getElementById('spinBtn');
+        const spinBtnText = document.getElementById('spinBtnText');
+        const spinIcon = document.getElementById('spinIcon');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundOnIcon = document.getElementById('soundOnIcon');
+        const soundOffIcon = document.getElementById('soundOffIcon');
+        const soundText = document.getElementById('soundText');
+
+        // ส่วนแสดงผลคณิตศาสตร์
+        const toggleMathBtn = document.getElementById('toggleMathBtn');
+        const mathPanel = document.getElementById('mathPanel');
+        const chevronIcon = document.getElementById('chevronIcon');
+        const seedDisplay = document.getElementById('seedDisplay');
+        const stateDisplay = document.getElementById('stateDisplay');
+        const calcStepsDisplay = document.getElementById('calcStepsDisplay');
+
+        // ส่วนประวัติ
+        const historyList = document.getElementById('historyList');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+        let isSpinning = false;
+        let currentDigits = [0, 0, 0, 0, 0, 0];
+        let history = [];
+        let tickInterval = null;
+        const reelStrips = [];
+
+        // ดึงความสูงของตัวเลข 1 ตัวตามขนาดหน้าจอปัจจุบัน
+        function getDigitHeight() {
+            return window.innerWidth >= 640 ? 130 : 100;
+        }
+
+        // สร้าง DOM ของวงล้อทั้ง 6 วง
+        function buildReels() {
+            reelsContainer.innerHTML = '';
+            reelStrips.length = 0;
+
+            for (let i = 0; i < NUM_REELS; i++) {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'reel-window bg-gradient-to-b from-slate-900 via-navy-800 to-slate-900 rounded-xl border border-slate-700/80 shadow-inner-reel';
+
+                const strip = document.createElement('div');
+                strip.className = 'reel-strip font-mono font-extrabold text-gold-400';
+
+                // สร้างตัวเลข 0-9 ซ้ำกันหลายรอบเพื่อให้หมุนได้ต่อเนื่อง
+                const totalSets = LOOPS + 2;
+                for (let s = 0; s < totalSets; s++) {
+                    for (let d = 0; d <= 9; d++) {
+                        const digitEl = document.createElement('div');
+                        digitEl.className = 'reel-digit';
+                        digitEl.textContent = d;
+                        strip.appendChild(digitEl);
+                    }
+                }
+
+                wrapper.appendChild(strip);
+                reelsContainer.appendChild(wrapper);
+                reelStrips.push(strip);
+            }
+            updateReelPositionsInstant();
+        }
+
+        // จัดตำแหน่งวงล้อทันทีโดยไม่มีแอนิเมชัน (ใช้ตอนโหลดหน้าและตอน Resize)
+        function updateReelPositionsInstant() {
+            const h = getDigitHeight();
+            reelStrips.forEach((strip, i) => {
+                strip.style.transition = 'none';
+                strip.style.transform = `translateY(-${currentDigits[i] * h}px)`;
+            });
+        }
+
+        // อัปเดตข้อมูลเบื้องหลังการสุ่ม (Fibonacci State)
+        function updateMathUI() {
+            seedDisplay.textContent = rng.initialSeed;
+            stateDisplay.textContent = `[${rng.getLastState(7).join(', ')}]`;
+
+            if (rng.lastSteps.length > 0) {
+                calcStepsDisplay.innerHTML = rng.lastSteps.map(step => `
+                    <div class="flex items-center justify-between border-b border-slate-800/60 pb-1 last:border-none">
+                        <span class="text-slate-400">วงที่ ${step.reel}:</span>
+                        <span>(<span class="text-yellow-300">${step.valJ}</span> + <span class="text-neon-cyan">${step.valK}</span>) mod 10 = <strong class="text-neon-green text-sm">${step.result}</strong></span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // อัปเดตรายการประวัติการสุ่ม
+        function renderHistory() {
+            if (history.length === 0) {
+                historyList.innerHTML = `
+                    <div class="col-span-full text-center py-6 text-slate-500 text-sm">
+                        ยังไม่มีประวัติการสุ่ม
+                    </div>
+                `;
+                return;
+            }
+
+            historyList.innerHTML = history.map((item, idx) => `
+                <div class="bg-navy-950 border ${idx === 0 ? 'border-gold-500/70 shadow-[0_0_10px_rgba(212,175,55,0.2)]' : 'border-slate-800'} rounded-xl p-2.5 text-center transition-all">
+                    <div class="text-[10px] text-slate-400 mb-0.5">#${item.time}</div>
+                    <div class="font-mono font-bold text-lg tracking-wider ${idx === 0 ? 'text-gold-400' : 'text-slate-200'}">
+                        ${item.number}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ฟังก์ชันหลักในการหมุนวงล้อ
+        function spinReels() {
+            if (isSpinning) return;
+            isSpinning = true;
+
+            // เตรียมสถานะ UI
+            sound.init();
+            spinBtn.disabled = true;
+            spinBtnText.textContent = 'กำลังสุ่ม...';
+            spinIcon.classList.add('animate-spin');
+            statusIndicator.className = 'w-2.5 h-2.5 rounded-full bg-gold-400 animate-ping';
+            statusText.textContent = 'กำลังหมุนวงล้อ';
+            statusText.className = 'text-xs text-gold-400 font-medium';
+
+            // ลบเอฟเฟกต์เรืองแสงเดิม
+            reelStrips.forEach(s => s.classList.remove('winner-glow'));
+
+            // สุ่มตัวเลข 6 หลักด้วย Lagged Fibonacci Algorithm
+            const targetDigits = rng.generateSixDigits();
+            const h = getDigitHeight();
+
+            // เริ่มเสียงติ๊กๆ ขณะหมุน
+            tickInterval = setInterval(() => {
+                sound.playTick();
+            }, 85);
+
+            // สั่งหมุนวงล้อทีละวง
+            let stoppedCount = 0;
+            reelStrips.forEach((strip, i) => {
+                // รีเซ็ตกลับไปตำแหน่งตัวเลขปัจจุบันก่อนเริ่มหมุนรอบใหม่
+                strip.style.transition = 'none';
+                strip.style.transform = `translateY(-${currentDigits[i] * h}px)`;
+                strip.offsetHeight; // Force reflow
+
+                // คำนวณระยะทางเป้าหมาย (หมุนไปข้างหน้า LOOPS รอบ + ตัวเลขเป้าหมาย)
+                const totalItemsToScroll = (LOOPS * 10) + targetDigits[i];
+                const duration = 1.6 + (i * 0.45); // แต่ละวงหยุดห่างกัน 0.45 วินาที
+
+                // ใส่ Motion Blur
+                strip.classList.add('spinning-blur');
+
+                // ใช้ cubic-bezier ให้ตอนจบมีจังหวะชะลอและเด้งเล็กน้อย (Bounce/Ease-out)
+                strip.style.transition = `transform ${duration}s cubic-bezier(0.15, 0.9, 0.3, 1.04)`;
+                strip.style.transform = `translateY(-${totalItemsToScroll * h}px)`;
+
+                // เมื่อวงล้อนี้หยุดหมุน
+                setTimeout(() => {
+                    strip.classList.remove('spinning-blur');
+                    sound.playReelStop(i);
+                    stoppedCount++;
+
+                    // จัดตำแหน่งกลับให้อยู่ในชุดแรกอย่างเนียนๆ เพื่อพร้อมสำหรับการหมุนครั้งถัดไป
+                    strip.style.transition = 'none';
+                    strip.style.transform = `translateY(-${targetDigits[i] * h}px)`;
+                    currentDigits[i] = targetDigits[i];
+
+                    // เมื่อหยุดครบทั้ง 6 วง
+                    if (stoppedCount === NUM_REELS) {
+                        clearInterval(tickInterval);
+                        sound.playFinishChord();
+                        reelStrips.forEach(s => s.classList.add('winner-glow'));
+
+                        // บันทึกประวัติ (เก็บสูงสุด 10 รายการ)
+                        const now = new Date();
+                        const timeStr = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                        history.unshift({
+                            number: targetDigits.join(''),
+                            time: timeStr
+                        });
+                        if (history.length > 10) history.pop();
+
+                        renderHistory();
+                        updateMathUI();
+
+                        // คืนสถานะปุ่ม
+                        isSpinning = false;
+                        spinBtn.disabled = false;
+                        spinBtnText.textContent = 'หมุนวงล้อ';
+                        spinIcon.classList.remove('animate-spin');
+                        statusIndicator.className = 'w-2.5 h-2.5 rounded-full bg-neon-green shadow-[0_0_8px_#00ff9d]';
+                        statusText.textContent = 'พร้อมหมุน';
+                        statusText.className = 'text-xs text-neon-green font-medium';
+                    }
+                }, duration * 1000);
+            });
+        }
+
+        // --- Event Listeners ---
+        spinBtn.addEventListener('click', spinReels);
+
+        soundToggleBtn.addEventListener('click', () => {
+            const enabled = sound.toggle();
+            soundOnIcon.classList.toggle('hidden', !enabled);
+            soundOffIcon.classList.toggle('hidden', enabled);
+            soundText.textContent = enabled ? 'เสียง: เปิด' : 'เสียง: ปิด';
+        });
+
+        toggleMathBtn.addEventListener('click', () => {
+            const isHidden = mathPanel.classList.contains('hidden');
+            mathPanel.classList.toggle('hidden');
+            chevronIcon.classList.toggle('rotate-180', isHidden);
+        });
+
+        clearHistoryBtn.addEventListener('click', () => {
+            history = [];
+            renderHistory();
+        });
+
+        // ปรับขนาดตำแหน่งวงล้อใหม่หากผู้ใช้ย่อ/ขยายหน้าจอ
+        window.addEventListener('resize', () => {
+            if (!isSpinning) {
+                updateReelPositionsInstant();
+            }
+        });
+
+        // เริ่มต้นทำงานเมื่อโหลดหน้าเว็บ
+        buildReels();
+        updateMathUI();
+    </script>
+</body>
+</html>
