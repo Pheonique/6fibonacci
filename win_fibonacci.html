@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fibonacci 6-Digit + 2-Digit Spinner</title>
+  <title>Fibonacci 6-Digit + 2-Digit Spinner (Separate Seeds)</title>
   <style>
     :root {
       --bg: #070d19;
@@ -76,6 +76,11 @@
       grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
       gap: 10px;
     }
+    .seed-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px;
+    }
     .seed-item {
       background: #081122;
       border: 1px solid rgba(148,163,184,0.25);
@@ -83,6 +88,7 @@
       padding: 8px 10px;
       display: grid;
       gap: 6px;
+      cursor: pointer;
     }
     .seed-item.active { border-color: var(--cyan); }
     .seed-top { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
@@ -97,6 +103,8 @@
       letter-spacing: 0.16em;
     }
     .mode-row { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; font-size: 0.92rem; }
+    .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .card-header h2 { margin: 0; }
     table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
     th, td { border-bottom: 1px solid rgba(148,163,184,0.18); padding: 8px; text-align: left; }
     pre {
@@ -107,43 +115,58 @@
       border-radius: 10px;
       color: #bae6fd;
       font-size: 0.86rem;
+      line-height: 1.5;
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <section class="card">
-      <h1>วงล้อสุ่ม 6 หลัก + เลขท้าย 2 ตัว (Lagged Fibonacci)</h1>
+      <h1>วงล้อสุ่ม 6 หลัก + เลขท้าย 2 ตัว (แยก Seed อิสระ)</h1>
       <div class="reels" id="reels6"></div>
-      <div class="sub-label">เลขท้าย 2 ตัว</div>
+      <div class="sub-label">เลขท้าย 2 ตัว (คำนวณแยกด้วย Seed 2 หลัก)</div>
       <div class="reels-2" id="reels2"></div>
       <div class="controls">
         <button id="spinBtn">หมุนวงล้อ</button>
         <button class="secondary" id="soundBtn">เสียง: เปิด</button>
-        <button class="secondary" id="randomSeedsBtn">สุ่มค่า 10 ชุดใหม่</button>
-        <button class="secondary" id="saveSeedsBtn">บันทึกลงเครื่อง</button>
+        <button class="secondary" id="saveAllBtn">บันทึก Seed ทั้งหมดลงเครื่อง</button>
       </div>
     </section>
 
     <section class="card">
-      <h2>ชุดตัวเลขตั้งต้น 10 ชุด (แก้ไขได้)</h2>
-      <div class="mode-row">
-        <label><input type="radio" name="seedMode" value="all" checked /> คำนวณรวมทั้ง 10 ชุด</label>
-        <label><input type="radio" name="seedMode" value="single" /> ใช้เฉพาะชุดที่เลือก (คลิกการ์ด)</label>
+      <div class="card-header">
+        <h2>ชุดตัวเลขตั้งต้น 6 หลัก (10 ชุด)</h2>
+        <button class="secondary" id="randomSeeds6Btn">สุ่มค่า 6 หลักใหม่</button>
       </div>
-      <div class="seed-grid" id="seedGrid"></div>
+      <div class="mode-row">
+        <label><input type="radio" name="seedMode6" value="all" checked /> คำนวณรวมทั้ง 10 ชุด</label>
+        <label><input type="radio" name="seedMode6" value="single" /> ใช้เฉพาะชุดที่เลือก (คลิกการ์ด)</label>
+      </div>
+      <div class="seed-grid" id="seedGrid6"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>ชุดตัวเลขตั้งต้น เลขท้าย 2 ตัว (10 ชุด)</h2>
+        <button class="secondary" id="randomSeeds2Btn">สุ่มค่า 2 หลักใหม่</button>
+      </div>
+      <div class="mode-row">
+        <label><input type="radio" name="seedMode2" value="all" checked /> คำนวณรวมทั้ง 10 ชุด</label>
+        <label><input type="radio" name="seedMode2" value="single" /> ใช้เฉพาะชุดที่เลือก (คลิกการ์ด)</label>
+      </div>
+      <div class="seed-grid-2" id="seedGrid2"></div>
     </section>
 
     <section class="card">
       <h2>เบื้องหลังการคำนวณ: X(n) = (X(n-3) + X(n-7)) mod 10</h2>
-      <pre id="traceBox">พร้อมคำนวณ</pre>
+      <pre id="traceBox">พร้อมคำนวณ (แยก Buffer 6 หลัก และ 2 หลักออกจากกัน)</pre>
     </section>
 
     <section class="card">
       <h2>ประวัติการสุ่ม 10 ครั้งล่าสุด</h2>
       <table>
         <thead>
-          <tr><th>#</th><th>โหมด/ชุด</th><th>เลข 6 หลัก</th><th>เลขท้าย 2 ตัว</th></tr>
+          <tr><th>#</th><th>Seed 6 หลัก</th><th>เลข 6 หลัก</th><th>Seed 2 หลัก</th><th>เลขท้าย 2 ตัว</th></tr>
         </thead>
         <tbody id="historyBody"></tbody>
       </table>
@@ -151,14 +174,22 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "fib_spinner_seeds_v1";
-    const defaultSeeds = [
+    const STORAGE_KEY_6 = "fib_spinner_seeds6_v2";
+    const STORAGE_KEY_2 = "fib_spinner_seeds2_v2";
+
+    const defaultSeeds6 = [
       "142857", "091827", "369258", "741852", "502938",
       "817263", "246810", "135790", "678901", "987654"
     ];
+    const defaultSeeds2 = [
+      "14", "28", "36", "49", "52",
+      "67", "73", "81", "90", "05"
+    ];
 
-    let seeds = loadSeeds();
-    let activeSeedIndex = 0;
+    let seeds6 = loadSeeds(STORAGE_KEY_6, defaultSeeds6);
+    let seeds2 = loadSeeds(STORAGE_KEY_2, defaultSeeds2);
+    let activeSeed6Index = 0;
+    let activeSeed2Index = 0;
     let soundEnabled = true;
     let spinCount = 0;
     let audioCtx = null;
@@ -166,18 +197,19 @@
 
     const reels6El = document.getElementById("reels6");
     const reels2El = document.getElementById("reels2");
-    const seedGridEl = document.getElementById("seedGrid");
+    const seedGrid6El = document.getElementById("seedGrid6");
+    const seedGrid2El = document.getElementById("seedGrid2");
     const spinBtn = document.getElementById("spinBtn");
     const soundBtn = document.getElementById("soundBtn");
     const traceBox = document.getElementById("traceBox");
     const historyBody = document.getElementById("historyBody");
 
-    function loadSeeds() {
+    function loadSeeds(key, fallback) {
       try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        const saved = JSON.parse(localStorage.getItem(key));
         if (Array.isArray(saved) && saved.length === 10) return saved;
       } catch (_) {}
-      return [...defaultSeeds];
+      return [...fallback];
     }
 
     function makeReels(container, count) {
@@ -195,27 +227,36 @@
     const reels2 = makeReels(reels2El, 2);
     const allReels = [...reels6, ...reels2];
 
-    function renderSeeds() {
-      const mode = document.querySelector('input[name="seedMode"]:checked').value;
-      seedGridEl.innerHTML = "";
-      seeds.forEach((val, idx) => {
+    function renderSeedGroup(container, arr, maxLen, modeName, activeIdx, onSelect) {
+      const mode = document.querySelector(`input[name="${modeName}"]:checked`).value;
+      container.innerHTML = "";
+      arr.forEach((val, idx) => {
         const card = document.createElement("div");
-        card.className = "seed-item" + (mode === "single" && idx === activeSeedIndex ? " active" : "");
+        card.className = "seed-item" + (mode === "single" && idx === activeIdx ? " active" : "");
         card.innerHTML = `
-          <div class="seed-top"><span>ชุดที่ ${idx + 1}</span><span>${mode === "single" && idx === activeSeedIndex ? "เลือกอยู่" : ""}</span></div>
-          <input type="text" inputmode="numeric" maxlength="6" value="${val}" data-idx="${idx}" />
+          <div class="seed-top"><span>ชุดที่ ${idx + 1}</span><span>${mode === "single" && idx === activeIdx ? "เลือกอยู่" : ""}</span></div>
+          <input type="text" inputmode="numeric" maxlength="${maxLen}" value="${val}" />
         `;
-        card.addEventListener("click", () => {
-          activeSeedIndex = idx;
-          renderSeeds();
-        });
+        card.addEventListener("click", () => onSelect(idx));
         const input = card.querySelector("input");
+        input.addEventListener("click", (e) => e.stopPropagation());
         input.addEventListener("input", (e) => {
-          const clean = e.target.value.replace(/\D/g, "").slice(0, 6);
+          const clean = e.target.value.replace(/\D/g, "").slice(0, maxLen);
           e.target.value = clean;
-          seeds[idx] = clean || "0";
+          arr[idx] = clean || "0";
         });
-        seedGridEl.appendChild(card);
+        container.appendChild(card);
+      });
+    }
+
+    function renderAllSeeds() {
+      renderSeedGroup(seedGrid6El, seeds6, 6, "seedMode6", activeSeed6Index, (idx) => {
+        activeSeed6Index = idx;
+        renderAllSeeds();
+      });
+      renderSeedGroup(seedGrid2El, seeds2, 2, "seedMode2", activeSeed2Index, (idx) => {
+        activeSeed2Index = idx;
+        renderAllSeeds();
       });
     }
 
@@ -233,38 +274,53 @@
       osc.stop(audioCtx.currentTime + duration);
     }
 
-    function computeFibonacci8() {
-      const mode = document.querySelector('input[name="seedMode"]:checked').value;
-      const sourceText = mode === "single" ? seeds[activeSeedIndex] : seeds.join("");
+    function runLaggedFibonacci(sourceText, outputLen, saltOffset) {
       const digits = sourceText.replace(/\D/g, "").split("").map(Number);
-      const timeSalt = (Date.now() + spinCount * 7) % 10;
       const buf = digits.length >= 7 ? [...digits] : [...digits, 1, 2, 3, 4, 5, 6, 7];
+      const timeSalt = (Date.now() + spinCount * 7 + saltOffset) % 10;
       buf[buf.length - 1] = (buf[buf.length - 1] + timeSalt) % 10;
 
       const out = [];
       const steps = [];
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < outputLen; i++) {
         const a = buf[buf.length - 3];
         const b = buf[buf.length - 7];
         const next = (a + b) % 10;
         out.push(next);
         buf.push(next);
-        steps.push(`หลักที่ ${i + 1}: (${a} + ${b}) mod 10 = ${next}`);
+        steps.push(`หลักที่ ${i + 1}: (${a}+${b})%10=${next}`);
       }
+      return { value: out.join(""), trace: steps.join(" | ") };
+    }
 
+    function computeFibonacci6() {
+      const mode = document.querySelector('input[name="seedMode6"]:checked').value;
+      const sourceText = mode === "single" ? seeds6[activeSeed6Index] : seeds6.join("");
+      const res = runLaggedFibonacci(sourceText, 6, 0);
       return {
-        modeLabel: mode === "single" ? `ชุดที่ ${activeSeedIndex + 1} (${seeds[activeSeedIndex]})` : "รวม 10 ชุด",
-        six: out.slice(0, 6).join(""),
-        two: out.slice(6, 8).join(""),
-        trace: steps.join(" | ")
+        modeLabel: mode === "single" ? `ชุดที่ ${activeSeed6Index + 1} (${seeds6[activeSeed6Index]})` : "รวม 10 ชุด",
+        value: res.value,
+        trace: res.trace
+      };
+    }
+
+    function computeFibonacci2() {
+      const mode = document.querySelector('input[name="seedMode2"]:checked').value;
+      const sourceText = mode === "single" ? seeds2[activeSeed2Index] : seeds2.join("");
+      const res = runLaggedFibonacci(sourceText, 2, 3);
+      return {
+        modeLabel: mode === "single" ? `ชุดที่ ${activeSeed2Index + 1} (${seeds2[activeSeed2Index]})` : "รวม 10 ชุด",
+        value: res.value,
+        trace: res.trace
       };
     }
 
     function spin() {
       spinCount += 1;
       spinBtn.disabled = true;
-      const result = computeFibonacci8();
-      const targetDigits = (result.six + result.two).split("");
+      const res6 = computeFibonacci6();
+      const res2 = computeFibonacci2();
+      const targetDigits = (res6.value + res2.value).split("");
 
       const intervals = allReels.map((reel, idx) => {
         reel.classList.add("spinning");
@@ -283,40 +339,54 @@
 
           if (idx === targetDigits.length - 1) {
             spinBtn.disabled = false;
-            traceBox.textContent = `รอบที่ ${spinCount} | โหมด: ${result.modeLabel}\n${result.trace}`;
+            traceBox.textContent =
+              `รอบที่ ${spinCount}\n` +
+              `[6 หลัก] โหมด: ${res6.modeLabel} => ${res6.value}\n  ${res6.trace}\n` +
+              `[2 หลัก] โหมด: ${res2.modeLabel} => ${res2.value}\n  ${res2.trace}`;
+
             history.unshift({
               round: spinCount,
-              mode: result.modeLabel,
-              six: result.six,
-              two: result.two
+              mode6: res6.modeLabel,
+              six: res6.value,
+              mode2: res2.modeLabel,
+              two: res2.value
             });
             history.splice(10);
             historyBody.innerHTML = history.map(h =>
-              `<tr><td>${h.round}</td><td>${h.mode}</td><td>${h.six}</td><td>${h.two}</td></tr>`
+              `<tr><td>${h.round}</td><td>${h.mode6}</td><td>${h.six}</td><td>${h.mode2}</td><td>${h.two}</td></tr>`
             ).join("");
           }
         }, 550 + idx * 240);
       });
     }
 
-    document.querySelectorAll('input[name="seedMode"]').forEach(r => r.addEventListener("change", renderSeeds));
+    document.querySelectorAll('input[name="seedMode6"], input[name="seedMode2"]').forEach(r =>
+      r.addEventListener("change", renderAllSeeds)
+    );
     spinBtn.addEventListener("click", spin);
     soundBtn.addEventListener("click", () => {
       soundEnabled = !soundEnabled;
       soundBtn.textContent = `เสียง: ${soundEnabled ? "เปิด" : "ปิด"}`;
     });
-    document.getElementById("randomSeedsBtn").addEventListener("click", () => {
-      seeds = Array.from({ length: 10 }, () =>
+    document.getElementById("randomSeeds6Btn").addEventListener("click", () => {
+      seeds6 = Array.from({ length: 10 }, () =>
         Array.from({ length: 6 }, () => Math.floor(Math.random() * 10)).join("")
       );
-      renderSeeds();
+      renderAllSeeds();
     });
-    document.getElementById("saveSeedsBtn").addEventListener("click", () => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seeds));
-      traceBox.textContent = "บันทึกชุดตัวเลขทั้ง 10 ชุดลงเครื่อง (localStorage) เรียบร้อยแล้ว";
+    document.getElementById("randomSeeds2Btn").addEventListener("click", () => {
+      seeds2 = Array.from({ length: 10 }, () =>
+        Array.from({ length: 2 }, () => Math.floor(Math.random() * 10)).join("")
+      );
+      renderAllSeeds();
+    });
+    document.getElementById("saveAllBtn").addEventListener("click", () => {
+      localStorage.setItem(STORAGE_KEY_6, JSON.stringify(seeds6));
+      localStorage.setItem(STORAGE_KEY_2, JSON.stringify(seeds2));
+      traceBox.textContent = "บันทึกชุดตัวเลข 6 หลัก และ 2 หลัก ลงเครื่อง (localStorage) เรียบร้อยแล้ว";
     });
 
-    renderSeeds();
+    renderAllSeeds();
   </script>
 </body>
 </html>
