@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fibonacci 6-Digit + 2-Digit Spinner (Separate Seeds)</title>
+  <title>Fibonacci 6-Digit + 2-Digit Spinner (Tablet Fix)</title>
   <style>
     :root {
       --bg: #070d19;
@@ -68,6 +68,7 @@
       cursor: pointer;
       background: var(--gold);
       color: #091120;
+      touch-action: manipulation;
     }
     button.secondary { background: #1e335c; color: var(--text); border: 1px solid rgba(56,189,248,0.35); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -174,8 +175,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY_6 = "fib_spinner_seeds6_v2";
-    const STORAGE_KEY_2 = "fib_spinner_seeds2_v2";
+    const STORAGE_KEY_6 = "fib_spinner_seeds6_v3";
+    const STORAGE_KEY_2 = "fib_spinner_seeds2_v3";
 
     const defaultSeeds6 = [
       "142857", "091827", "369258", "741852", "502938",
@@ -262,23 +263,46 @@
 
     function playTone(freq, duration = 0.08, type = "sine") {
       if (!soundEnabled) return;
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.value = freq;
-      gain.gain.value = 0.06;
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = 0.06;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function getEntropyDigit(offset) {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return (arr[0] + offset) % 10;
+      }
+      return Math.floor((performance.now() * 13 + spinCount * 7 + offset) % 10);
     }
 
     function runLaggedFibonacci(sourceText, outputLen, saltOffset) {
       const digits = sourceText.replace(/\D/g, "").split("").map(Number);
-      const buf = digits.length >= 7 ? [...digits] : [...digits, 1, 2, 3, 4, 5, 6, 7];
-      const timeSalt = (Date.now() + spinCount * 7 + saltOffset) % 10;
-      buf[buf.length - 1] = (buf[buf.length - 1] + timeSalt) % 10;
+      const safeDigits = digits.length > 0 ? digits : [0, 1];
+      const buf = [];
+
+      // สร้างบัฟเฟอร์อย่างน้อย 10 หลักโดยหมุนวนจาก Seed จริง + รอบการหมุน
+      for (let i = 0; i < Math.max(10, safeDigits.length); i++) {
+        const base = safeDigits[i % safeDigits.length];
+        const mix = (base + i + spinCount + saltOffset) % 10;
+        buf.push(mix);
+      }
+
+      const saltA = getEntropyDigit(saltOffset + 1);
+      const saltB = getEntropyDigit(saltOffset + 5);
+      buf[buf.length - 3] = (buf[buf.length - 3] + saltA) % 10;
+      buf[buf.length - 1] = (buf[buf.length - 1] + saltB) % 10;
 
       const out = [];
       const steps = [];
@@ -307,7 +331,7 @@
     function computeFibonacci2() {
       const mode = document.querySelector('input[name="seedMode2"]:checked').value;
       const sourceText = mode === "single" ? seeds2[activeSeed2Index] : seeds2.join("");
-      const res = runLaggedFibonacci(sourceText, 2, 3);
+      const res = runLaggedFibonacci(sourceText, 2, 4);
       return {
         modeLabel: mode === "single" ? `ชุดที่ ${activeSeed2Index + 1} (${seeds2[activeSeed2Index]})` : "รวม 10 ชุด",
         value: res.value,
